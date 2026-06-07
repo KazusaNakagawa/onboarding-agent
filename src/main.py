@@ -13,8 +13,13 @@ onboarding-agent: リポジトリを読み込んでオンボーディングを�
   python main.py --index ~/work/ai-agent --chat
 """
 import argparse
-import readline  # noqa: F401  入力行の編集・履歴を有効化
 import sys
+
+try:
+    import readline  # noqa: F401  入力行の編集・履歴を有効化
+except ModuleNotFoundError:
+    # Windows など readline 非対応環境では編集機能なしで継続
+    pass
 from datetime import datetime
 from pathlib import Path
 
@@ -133,13 +138,13 @@ def chat_loop(collection, repo_name: str):
         if history:
             try:
                 output_path = save_session(repo_name, history, started_at)
-                print(f"👋 終了します。")
-                print(f"📝 会話を保存しました:")
+                print("👋 終了します。")
+                print("📝 会話を保存しました:")
                 print(f"   {output_path.resolve()}")
-            except Exception as e:
+            except (OSError, UnicodeEncodeError) as e:
                 print(f"⚠️  会話保存に失敗しました: {e}")
         else:
-            print(f"👋 終了します。（質問がなかったため保存はありません）")
+            print("👋 終了します。（質問がなかったため保存はありません）")
 
 
 def main():
