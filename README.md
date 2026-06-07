@@ -1,25 +1,25 @@
 # onboarding-agent
 
-リポジトリを読み込んで、ターミナルで「このシステムどう動く？」に答えるオンボーディングエージェント。
+A terminal-based onboarding agent that ingests a repository and answers "how does this system work?" questions about it.
 
-## 構成
+## Layout
 
-```
+```bash
 onboarding-agent/
 ├── src/
-│   ├── main.py      # エントリーポイント
-│   ├── indexer.py   # リポジトリ → ChromaDB インデックス化
-│   ├── retriever.py # RAG検索 + Ollama 生成
-│   └── config.py    # 設定（モデル名・パスなど）
+│   ├── main.py      # Entry point
+│   ├── indexer.py   # Repository → ChromaDB indexing
+│   ├── retriever.py # RAG retrieval + Ollama generation
+│   └── config.py    # Settings (model names, paths, etc.)
 ├── requirements.txt
-├── results/         # セッションの会話記録（自動生成）
-└── .chroma_db/      # ベクトルDB（自動生成）
+├── results/         # Saved chat sessions (auto-generated)
+└── .chroma_db/      # Vector DB (auto-generated)
 ```
 
-## 前提
+## Prerequisites
 
-- Ollama が起動していること
-- `qwen2.5:7b` と `nomic-embed-text` が pull 済みであること
+- Ollama is running
+- `qwen2.5:7b` and `nomic-embed-text` have been pulled
 
 ```bash
 brew services start ollama
@@ -27,7 +27,7 @@ ollama pull qwen2.5:7b
 ollama pull nomic-embed-text
 ```
 
-## セットアップ
+## Setup
 
 ```bash
 cd ~/work/onboarding-agent
@@ -35,72 +35,74 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-## 使い方
+## Usage
 
-### ① インデックス作成（初回・リポジトリ更新時）
+### 1. Build the index (first run / after the target repo changes)
 
 ```bash
 python src/main.py --index ~/work/ai-agent
 ```
 
-対象ファイル（`.py` `.ts` `.md` `.yaml` など）を読み込み `.chroma_db/` にベクトル保存する。数分かかる場合あり。
+Reads target files (`.py`, `.ts`, `.md`, `.yaml`, …) and stores embeddings in `.chroma_db/`. The first run can take several minutes. Subsequent runs perform incremental updates: files with unchanged content hashes are skipped, modified files have their old chunks replaced, and files that no longer exist are removed from the index.
 
-### ② チャット開始
+### 2. Start chatting
 
 ```bash
 python src/main.py
 ```
 
-### ③ インデックス + チャットを一気に
+### 3. Index + chat in one command
 
 ```bash
 python src/main.py --index ~/work/ai-agent --chat
 ```
 
-## チャット中のコマンド
+## In-chat commands
 
-| コマンド | 説明 |
-|---------|------|
-| `/exit` or `/quit` | 終了（会話を自動保存） |
-| `/sources` | 直前の回答で参照したファイル一覧を表示 |
-| `/help` | ヘルプ表示 |
+| Command | Description |
+|---------|-------------|
+| `/exit` or `/quit` | Exit (the session is saved automatically) |
+| `/sources` | Show the source files referenced by the last answer |
+| `/help` | Show the help message |
 
-## セッションの自動保存
+## Automatic session saving
 
-`/exit` または Ctrl+C で終了すると、その回のやりとりが **`results/`** に自動保存される。
+When you exit with `/exit` or Ctrl+C, the conversation is saved to **`results/`**:
 
-```
+```bash
 results/
-└── 2026-06-07_14-55.md   # YYYY-MM-DD_HH-MM.md 形式
+└── 2026-06-07_14-55.md   # YYYY-MM-DD_HH-MM.md
 ```
 
-保存内容はQ&A形式のMarkdownで、各回答に参照ファイルも記録される。
+Saved as Q&A Markdown, with referenced files recorded under each answer:
 
 ```markdown
-## Q1. このシステムのエントリーポイントはどこですか？
+## Q1. Where is the entry point of this system?
 
-（回答本文）
+(answer body)
 
-**参照ファイル:** `apps/web/src/app/page.tsx`, `apps/python/main.py`
+**Referenced files:** `apps/web/src/app/page.tsx`, `apps/python/main.py`
 ```
 
-## 会話履歴の記憶
+## Conversation memory
 
-同一セッション内では **直近5件**のやりとりを記憶した上で回答する。「さっきの質問と比べると？」のような文脈を踏まえた質問が使える。件数は `config.py` の `CONVERSATION_HISTORY_MAX` で変更可能。
+Within a single session, the agent remembers the **5 most recent turns** to support follow-up questions like "how does that compare to the previous one?". The window size is controlled by `CONVERSATION_HISTORY_MAX` in `src/config.py`.
 
-## 設定変更（config.py）
+## Configuration (`src/config.py`)
 
-| 変数 | デフォルト | 説明 |
-|-----|-----------|------|
-| `OLLAMA_MODEL` | `qwen2.5:7b` | 回答生成に使うモデル |
-| `OLLAMA_EMBED_MODEL` | `nomic-embed-text` | 埋め込みに使うモデル |
-| `DEFAULT_REPO_PATH` | `~/work/ai-agent` | デフォルトのリポジトリパス |
-| `RETRIEVAL_TOP_K` | `6` | RAGで取得するチャンク数 |
-| `CONVERSATION_HISTORY_MAX` | `5` | 記憶する会話履歴の件数（0=記憶なし、None=全件） |
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `OLLAMA_MODEL` | `qwen2.5:7b` | Model used for answer generation |
+| `OLLAMA_EMBED_MODEL` | `nomic-embed-text` | Model used for embeddings |
+| `DEFAULT_REPO_PATH` | `~/work/ai-agent` | Default repository path |
+| `RETRIEVAL_TOP_K` | `6` | Number of chunks retrieved per query |
+| `CONVERSATION_HISTORY_MAX` | `5` | Number of turns retained (0 = none, None = all) |
+| `EXCLUDE_FILES` | lock files | Filenames excluded from indexing (lock files, etc.) |
+| `EXCLUDE_DIRS` | build / cache dirs | Directories excluded from indexing |
 
-## 別リポジトリへの切り替え
+## Switching to a different repository
 
-`--index` に別のパスを渡すだけで切り替えられる。
+Pass any path to `--index`:
 
 ```bash
 python src/main.py --index ~/work/other-repo --chat
