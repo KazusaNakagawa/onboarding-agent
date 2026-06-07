@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+build/
+dist/
+
+# 仮想環境
+.venv/
+venv/
+env/
+
+# ChromaDB 永続データ
+.chroma_db/
+
+# 会話セッションログ（main.py の save_session 出力）
+results/
+
+# 環境変数 / シークレット
+.env
+.env.local
+*.pem
+*.key
+
+# エディタ / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# テスト / 型キャッシュ
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
