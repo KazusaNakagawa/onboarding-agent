@@ -13,6 +13,7 @@ onboarding-agent: リポジトリを読み込んでオンボーディングを�
   python main.py --index ~/work/ai-agent --chat
 """
 import argparse
+import readline  # noqa: F401  入力行の編集・履歴を有効化
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -78,59 +79,67 @@ def chat_loop(collection, repo_name: str):
     history = []
     last_sources = []
 
-    while True:
-        try:
-            query = input("❓ 質問: ").strip()
-        except (EOFError, KeyboardInterrupt):
-            print("\n")
-            break
+    try:
+        while True:
+            try:
+                query = input("❓ 質問: ").strip()
+            except (EOFError, KeyboardInterrupt):
+                print("\n")
+                break
 
-        if not query:
-            continue
+            if not query:
+                continue
 
-        if query in ("/exit", "/quit"):
-            break
+            if query in ("/exit", "/quit"):
+                break
 
-        if query == "/help":
-            print(WELCOME)
-            continue
+            if query == "/help":
+                print(WELCOME)
+                continue
 
-        if query == "/sources":
-            if last_sources:
-                print("📄 参照ファイル:")
-                for s in sorted(set(last_sources)):
-                    print(f"  • {s}")
-            else:
-                print("まだ質問がありません。")
-            continue
+            if query == "/sources":
+                if last_sources:
+                    print("📄 参照ファイル:")
+                    for s in sorted(set(last_sources)):
+                        print(f"  • {s}")
+                else:
+                    print("まだ質問がありません。")
+                continue
 
-        print("\n🔍 関連コードを検索中...\n")
+            print("\n🔍 関連コードを検索中...\n")
 
-        chunks = retrieve_context(collection, query)
-        last_sources = [c["source"] for c in chunks]
+            try:
+                chunks = retrieve_context(collection, query)
+                last_sources = [c["source"] for c in chunks]
 
-        if not chunks:
-            print("❌ 関連するコードが見つかりませんでした。\n")
-            continue
+                if not chunks:
+                    print("❌ 関連するコードが見つかりませんでした。\n")
+                    continue
 
-        print("💬 回答:\n")
-        answer = generate_answer(query, chunks, history=history)
-        print()
+                print("💬 回答:\n")
+                answer = generate_answer(query, chunks, history=history)
+                print()
+            except KeyboardInterrupt:
+                print("\n⏹  回答を中断しました。\n")
+                continue
 
-        history.append({
-            "question": query,
-            "answer": answer,
-            "sources": last_sources,
-        })
-
-    # セッション保存
-    if history:
-        output_path = save_session(repo_name, history, started_at)
-        print(f"👋 終了します。")
-        print(f"📝 会話を保存しました:")
-        print(f"   {output_path.resolve()}")
-    else:
-        print(f"👋 終了します。（質問がなかったため保存はありません）")
+            history.append({
+                "question": query,
+                "answer": answer,
+                "sources": last_sources,
+            })
+    finally:
+        # 異常終了でも途中までの履歴は必ず保存する
+        if history:
+            try:
+                output_path = save_session(repo_name, history, started_at)
+                print(f"👋 終了します。")
+                print(f"📝 会話を保存しました:")
+                print(f"   {output_path.resolve()}")
+            except Exception as e:
+                print(f"⚠️  会話保存に失敗しました: {e}")
+        else:
+            print(f"👋 終了します。（質問がなかったため保存はありません）")
 
 
 def main():
